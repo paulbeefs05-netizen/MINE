@@ -1,0 +1,17 @@
+{
+  "name": "@mine/esperimento-bbs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Esperimento di confronto tra SD-JWT e firma BBS sulla stessa micro-credenziale (attività 4.3, RF5)",
+  "scripts": {
+    "confronto": "tsx src/confronto.ts && tsx src/collegabilita.ts",
+    "tempi": "tsx src/confronto.ts",
+    "collegabilita": "tsx src/collegabilita.ts"
+  },
+  "dependencies": {
+    "@digitalbazaar/bbs-signatures": "^3.1.0",
+    "@mine/common": "*",
+    "@sd-jwt/core": "^0.25.1"
+  }
+}
