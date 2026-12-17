@@ -1,0 +1,39 @@
+{
+  "name": "mine",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MINE: micro-credenziali verificabili con registro degli emittenti e liste di stato on-chain (prototipo)",
+  "type": "module",
+  "workspaces": [
+    "contracts",
+    "packages/*",
+    "apps/*",
+    "experiments/*",
+    "tests/*"
+  ],
+  "scripts": {
+    "compila": "npm run compila -w contracts",
+    "nodo": "npm run nodo -w contracts",
+    "deploy": "tsx scripts/deploy.ts",
+    "avvia": "tsx scripts/avvia-tutto.ts",
+    "scenario": "tsx scripts/scenario-demo.ts",
+    "ente": "tsx apps/ente/src/server.ts",
+    "emittente": "tsx apps/emittente/src/server.ts",
+    "wallet": "tsx apps/wallet/src/server.ts",
+    "verificatore": "tsx apps/verificatore/src/server.ts",
+    "test": "npm run test:contratti && npm run test:integrazione",
+    "test:contratti": "npm test -w contracts",
+    "test:integrazione": "npm test -w tests/integrazione",
+    "misure": "npm run misure -w experiments/misure",
+    "confronto-bbs": "npm run confronto -w experiments/bbs",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

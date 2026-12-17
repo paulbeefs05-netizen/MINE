@@ -1,0 +1,15 @@
+{
+  "name": "@mine/common",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Codice condiviso da tutti i componenti di MINE: modello della credenziale, interfacce, accesso alla catena, chiavi e SD-JWT",
+  "exports": {
+    "./*": "./src/*.ts",
+    "./static/*": "./static/*"
+  },
+  "dependencies": {
+    "@sd-jwt/core": "^0.25.1",
+    "ethers": "^6.15.0"
+  }
+}

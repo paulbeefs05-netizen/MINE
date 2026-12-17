@@ -1,0 +1,11 @@
+node_modules/
+contracts/artifacts/
+contracts/cache/
+contracts/typechain-types/
+contracts/deployments/
+apps/*/data/
+experiments/*/risultati/*.json
+*.log
+.DS_Store
+.env
+apps/.dati-demo/
