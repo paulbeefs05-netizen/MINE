@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MINE · Emittente</title>
+  <link rel="stylesheet" href="/static/mine.css" />
+</head>
+<body>
+  <header>
+    <span class="logo">MINE</span>
+    <span class="ruolo" id="nome-emittente">Emittente</span>
+    <span class="sotto" id="stato-accreditamento"></span>
+  </header>
+  <nav>
+    <a href="#rilascia">Rilascia una credenziale</a>
+    <a href="#emesse">Credenziali emesse</a>
+    <a href="#accreditamento">Dati per l'accreditamento</a>
+  </nav>
+  <main>
+    <div id="msg" class="messaggio"></div>
+
+    <!-- Schermata complessa: rilascio con gli elementi dell'Allegato I (RF4) -->
+    <section id="rilascia" class="schermata">
+      <h1>Rilascia una micro-credenziale</h1>
+      <p class="guida">I campi seguono gli elementi obbligatori dell'Allegato I della Raccomandazione del Consiglio del 16 giugno 2022. Il titolare potrà mostrarli uno per uno.</p>
+      <form id="form-rilascio">
+        <div class="carta">
+          <h2>Titolare</h2>
+          <div class="griglia">
+            <div><label for="givenName">Nome</label><input id="givenName" name="givenName" required /></div>
+            <div><label for="familyName">Cognome</label><input id="familyName" name="familyName" required /></div>
+            <div><label for="birthDate">Data di nascita</label><input id="birthDate" name="birthDate" type="date" required /></div>
+            <div><label for="wallet">Wallet del titolare</label><input id="wallet" name="wallet" required /></div>
+          </div>
+        </div>
+        <div class="carta">
+          <h2>Percorso di apprendimento</h2>
+          <div class="griglia">
+            <div class="campo-largo"><label for="title">Titolo della micro-credenziale</label><input id="title" name="title" required /></div>
+            <div class="campo-largo"><label for="learningOutcomes">Risultati dell'apprendimento <span class="facoltativo">(uno per riga)</span></label><textarea id="learningOutcomes" name="learningOutcomes" required></textarea></div>
+            <div><label for="workload">Carico di lavoro (crediti ECTS)</label><input id="workload" name="workload" type="number" min="0.5" step="0.5" required /></div>
+            <div><label for="eqfLevel">Livello EQF <span class="facoltativo">(facoltativo)</span></label>
+              <select id="eqfLevel" name="eqfLevel"><option value="">—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option selected>6</option><option>7</option><option>8</option></select></div>
+            <div><label for="participation">Forma di partecipazione</label>
+              <select id="participation" name="participation"><option>in presenza</option><option>online</option><option>mista</option></select></div>
+            <div><label for="assessment">Tipo di valutazione</label><input id="assessment" name="assessment" placeholder="Esame scritto, progetto…" required /></div>
+            <div class="campo-largo"><label for="qualityAssurance">Garanzia della qualità</label><input id="qualityAssurance" name="qualityAssurance" placeholder="Es. valutazione interna del corso di laurea" required /></div>
+            <div><label for="grade">Voto <span class="facoltativo">(facoltativo)</span></label><input id="grade" name="grade" placeholder="28/30" /></div>
+          </div>
+        </div>
+        <div class="azioni">
+          <button type="submit">Firma e invia al wallet</button>
+          <button type="button" class="secondario" id="esempio">Compila con dati di esempio</button>
+          <span class="tenue piccolo" id="attesa"></span>
+        </div>
+      </form>
+    </section>
+
+    <!-- Schermata media: elenco delle credenziali emesse con revoca (RF8) -->
+    <section id="emesse" class="schermata">
+      <h1>Credenziali emesse</h1>
+      <p class="guida">La revoca scrive un bit nella lista di stato sulla catena ed è definitiva. Nessun dato del titolare finisce sulla catena.</p>
+      <div class="carta">
+        <table>
+          <thead><tr><th>Titolare</th><th>Titolo</th><th>Emessa il</th><th>Posizione</th><th>Stato</th><th></th></tr></thead>
+          <tbody id="tabella-emesse"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="accreditamento" class="schermata">
+      <h1>Dati per l'accreditamento</h1>
+      <p class="guida">Comunica questi dati all'ente di accreditamento: li registrerà nel registro degli emittenti fidati.</p>
+      <div class="carta" id="dati-accreditamento"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, gestisciSchermate, messaggio, esc, data, abbrevia } from "/static/mine.js";
+    const msg = document.getElementById("msg");
+
+    async function caricaInfo() {
+      const i = await api("/api/info");
+      document.getElementById("nome-emittente").textContent = i.nome;
+      document.getElementById("stato-accreditamento").innerHTML =
+        `<code>${esc(i.did)}</code> · ` +
+        (i.accreditato ? '<span class="etichetta ok">Accreditato</span>' : '<span class="etichetta attesa">Non accreditato</span>');
+      const w = document.getElementById("wallet");
+      if (!w.value) w.value = i.walletPredefinito ?? "";
+      document.getElementById("dati-accreditamento").innerHTML = `
+        <dl class="dati">
+          <dt>DID</dt><dd><code>${esc(i.did)}</code></dd>
+          <dt>Nome</dt><dd>${esc(i.nome)}</dd>
+          <dt>Account</dt><dd><code>${esc(i.account)}</code></dd>
+          <dt>Chiave pubblica</dt><dd><pre class="codice">${esc(JSON.stringify(i.publicKeyJwk, null, 2))}</pre></dd>
+          <dt>Lista di stato</dt><dd><code>${esc(i.uriLista)}</code></dd>
+        </dl>`;
+    }
+
+    async function caricaEmesse() {
+      const elenco = await api("/api/credenziali");
+      const corpo = document.getElementById("tabella-emesse");
+      corpo.innerHTML = elenco.length
+        ? elenco.map((c) => `
+          <tr>
+            <td>${esc(c.titolare)}</td>
+            <td>${esc(c.titolo)}</td>
+            <td>${data(c.emessaIl)}</td>
+            <td class="tenue">${c.indice}</td>
+            <td>${c.revocata ? `<span class="etichetta ko">Revocata</span>` : '<span class="etichetta ok">Valida</span>'}</td>
+            <td>${c.revocata ? "" : `<button class="pericolo" data-revoca="${esc(c.id)}">Revoca</button>`}</td>
+          </tr>`).join("")
+        : '<tr><td colspan="6" class="vuoto">Nessuna credenziale emessa</td></tr>';
+    }
+
+    document.getElementById("tabella-emesse").addEventListener("click", async (ev) => {
+      const id = ev.target.dataset?.revoca;
+      if (!id || !confirm("Revocare la credenziale? La revoca è definitiva.")) return;
+      ev.target.disabled = true;
+      try {
+        await api(`/api/credenziali/${id}/revoca`, "POST");
+        messaggio(msg, "Credenziale revocata: la lista di stato sulla catena è aggiornata.");
+      } catch (e) {
+        messaggio(msg, e.message, "ko", e.dettagli);
+      }
+      await caricaEmesse();
+    });
+
+    document.getElementById("esempio").addEventListener("click", () => {
+      const esempio = {
+        givenName: "Maria", familyName: "Rossi", birthDate: "2002-05-14",
+        title: "Fondamenti di blockchain e credenziali verificabili",
+        learningOutcomes: "Descrivere il funzionamento di una blockchain permissioned\nEmettere e verificare credenziali W3C con divulgazione selettiva",
+        workload: 3, eqfLevel: 6, participation: "mista", assessment: "Esame scritto con progetto finale",
+        qualityAssurance: "Valutazione interna del corso di laurea, accreditato ANVUR", grade: "28/30",
+      };
+      for (const [k, v] of Object.entries(esempio)) document.getElementById(k).value = v;
+    });
+
+    document.getElementById("form-rilascio").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const { wallet, ...dati } = Object.fromEntries(new FormData(ev.target));
+      const bottone = ev.target.querySelector("button[type=submit]");
+      bottone.disabled = true;
+      document.getElementById("attesa").textContent = "Firma in corso…";
+      try {
+        const c = await api("/api/credenziali", "POST", { dati, wallet });
+        messaggio(msg, `Credenziale "${c.titolo}" firmata e inviata al wallet di ${c.titolare}.`);
+        ev.target.reset();
+        document.getElementById("wallet").value = wallet;
+      } catch (e) {
+        messaggio(msg, e.message, "ko", e.dettagli);
+      } finally {
+        bottone.disabled = false;
+        document.getElementById("attesa").textContent = "";
+      }
+    });
+
+    gestisciSchermate("rilascia", (nome) => {
+      if (nome === "emesse") caricaEmesse().catch((e) => messaggio(msg, e.message, "ko"));
+      if (nome === "accreditamento") caricaInfo().catch(() => {});
+    });
+    caricaInfo().catch((e) => messaggio(msg, e.message, "ko"));
+  </script>
+</body>
+</html>
