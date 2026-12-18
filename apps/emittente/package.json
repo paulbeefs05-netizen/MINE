@@ -1,0 +1,16 @@
+{
+  "name": "@mine/emittente",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Servizio dell'emittente: rilascio delle micro-credenziali SD-JWT e revoca con la lista di stato (RF4, RF8)",
+  "exports": { "./*": "./src/*.ts" },
+  "scripts": { "start": "tsx src/server.ts" },
+  "dependencies": {
+    "@mine/common": "*",
+    "@sd-jwt/core": "^0.25.1",
+    "ethers": "^6.15.0",
+    "express": "^5.1.0"
+  },
+  "devDependencies": { "@types/express": "^5.0.3" }
+}
