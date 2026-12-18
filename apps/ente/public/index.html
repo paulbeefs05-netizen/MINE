@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MINE · Ente di accreditamento</title>
+  <link rel="stylesheet" href="/static/mine.css" />
+</head>
+<body>
+  <header>
+    <span class="logo">MINE</span>
+    <span class="ruolo">Ente di accreditamento</span>
+    <span class="sotto" id="info-ente">Connessione al registro…</span>
+  </header>
+  <nav>
+    <a href="#emittenti">Emittenti accreditati</a>
+    <a href="#registra">Registra un emittente</a>
+  </nav>
+  <main>
+    <div id="msg" class="messaggio"></div>
+
+    <!-- Schermata: registrazione e revoca degli emittenti (RF1, RF2) -->
+    <section id="emittenti" class="schermata">
+      <h1>Emittenti nel registro</h1>
+      <p class="guida">Il registro è sulla rete di prova. Puoi revocare solo gli accreditamenti concessi da questo ente.</p>
+      <div class="carta">
+        <table>
+          <thead><tr><th>Emittente</th><th>Account</th><th>Accreditato il</th><th>Stato</th><th></th></tr></thead>
+          <tbody id="tabella-emittenti"><tr><td colspan="5" class="vuoto">Caricamento…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="registra" class="schermata">
+      <h1>Registra un emittente</h1>
+      <p class="guida">Inserisci il DID dell'emittente, il suo account sulla rete e la chiave pubblica con cui firma le credenziali.</p>
+      <div class="carta">
+        <div class="azioni" style="margin-top:0">
+          <input id="url-emittente" placeholder="Indirizzo del servizio dell'emittente" style="max-width:360px" />
+          <button class="secondario" id="importa">Importa i dati dall'emittente</button>
+        </div>
+      </div>
+      <form id="form-registra" class="carta">
+        <div class="griglia">
+          <div><label for="did">DID dell'emittente</label><input id="did" name="did" placeholder="did:web:universita.example" required /></div>
+          <div><label for="nome">Nome dell'organizzazione</label><input id="nome" name="nome" required /></div>
+          <div class="campo-largo"><label for="account">Account sulla rete (gestisce le liste di stato)</label><input id="account" name="account" placeholder="0x…" required /></div>
+          <div class="campo-largo"><label for="chiave">Chiave pubblica di firma (JWK)</label><textarea id="chiave" name="publicKeyJwk" class="codice" placeholder='{"kty":"EC","crv":"P-256","x":"…","y":"…"}' required></textarea></div>
+        </div>
+        <div class="azioni"><button type="submit">Registra nel registro</button><span class="tenue piccolo" id="attesa-registra"></span></div>
+      </form>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, gestisciSchermate, messaggio, nascondi, esc, data, abbrevia } from "/static/mine.js";
+    const msg = document.getElementById("msg");
+
+    async function caricaInfo() {
+      const i = await api("/api/info");
+      document.getElementById("info-ente").innerHTML =
+        `Ente <code>${abbrevia(i.ente, 6)}</code> · registro <code>${abbrevia(i.registro, 6)}</code>` +
+        (i.autorizzato ? "" : ' · <span class="etichetta ko">non autorizzato</span>');
+      document.getElementById("url-emittente").value = i.urlEmittente ?? "";
+    }
+
+    async function caricaEmittenti() {
+      const elenco = await api("/api/emittenti");
+      const corpo = document.getElementById("tabella-emittenti");
+      if (!elenco.length) {
+        corpo.innerHTML = '<tr><td colspan="5" class="vuoto">Nessun emittente registrato</td></tr>';
+        return;
+      }
+      corpo.innerHTML = elenco.map((e) => `
+        <tr>
+          <td><strong>${esc(e.nome)}</strong><br><code class="tenue">${esc(e.did)}</code></td>
+          <td><code>${abbrevia(e.account, 6)}</code></td>
+          <td>${data(e.accreditatoIl)}</td>
+          <td>${e.attivo ? '<span class="etichetta ok">Accreditato</span>' : `<span class="etichetta ko">Revocato</span><br><span class="tenue piccolo">${data(e.revocatoIl)}</span>`}</td>
+          <td>${e.attivo && e.concessoDaQuestoEnte ? `<button class="pericolo" data-revoca="${esc(e.did)}">Revoca</button>` : ""}</td>
+        </tr>`).join("");
+    }
+
+    document.getElementById("tabella-emittenti").addEventListener("click", async (ev) => {
+      const did = ev.target.dataset?.revoca;
+      if (!did || !confirm(`Revocare l'accreditamento di ${did}? Le sue credenziali non saranno più accettate.`)) return;
+      ev.target.disabled = true;
+      try {
+        await api("/api/emittenti/revoca", "POST", { did });
+        messaggio(msg, `Accreditamento di ${did} revocato.`);
+      } catch (e) {
+        messaggio(msg, e.message, "ko", e.dettagli);
+      }
+      await caricaEmittenti();
+    });
+
+    document.getElementById("importa").addEventListener("click", async () => {
+      try {
+        const d = await api(`/api/importa?url=${encodeURIComponent(document.getElementById("url-emittente").value)}`);
+        document.getElementById("did").value = d.did;
+        document.getElementById("nome").value = d.nome;
+        document.getElementById("account").value = d.account;
+        document.getElementById("chiave").value = JSON.stringify(d.publicKeyJwk);
+        nascondi(msg);
+      } catch (e) {
+        messaggio(msg, e.message, "ko");
+      }
+    });
+
+    document.getElementById("form-registra").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const dati = Object.fromEntries(new FormData(ev.target));
+      const bottone = ev.target.querySelector("button");
+      bottone.disabled = true;
+      document.getElementById("attesa-registra").textContent = "Transazione in corso…";
+      try {
+        await api("/api/emittenti", "POST", dati);
+        messaggio(msg, `${dati.nome} è stato registrato nel registro degli emittenti fidati.`);
+        ev.target.reset();
+        location.hash = "#emittenti";
+      } catch (e) {
+        messaggio(msg, e.message, "ko", e.dettagli);
+      } finally {
+        bottone.disabled = false;
+        document.getElementById("attesa-registra").textContent = "";
+      }
+    });
+
+    gestisciSchermate("emittenti", (nome) => nome === "emittenti" && caricaEmittenti().catch((e) => messaggio(msg, e.message, "ko")));
+    caricaInfo().catch((e) => messaggio(msg, `Registro non raggiungibile: ${e.message}`, "ko"));
+  </script>
+</body>
+</html>
