@@ -1,0 +1,18 @@
+{
+  "name": "@mine/test-integrazione",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Test automatici dei componenti di MINE (attività 4.1). Avviano da soli una rete di prova su porte dedicate.",
+  "scripts": {
+    "test": "tsx --test --test-concurrency=1 src/*.test.ts"
+  },
+  "dependencies": {
+    "@mine/common": "*",
+    "@mine/emittente": "*",
+    "@mine/verificatore": "*",
+    "@mine/wallet": "*",
+    "@sd-jwt/core": "^0.25.1",
+    "ethers": "^6.15.0"
+  }
+}
