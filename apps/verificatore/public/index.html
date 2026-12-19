@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MINE · Verificatore</title>
+  <link rel="stylesheet" href="/static/mine.css" />
+</head>
+<body>
+  <header>
+    <span class="logo">MINE</span>
+    <span class="ruolo" id="nome-verificatore">Verificatore</span>
+    <span class="sotto">La verifica usa solo la catena: l'emittente non viene contattato</span>
+  </header>
+  <nav>
+    <a href="#richiesta">Nuova richiesta</a>
+    <a href="#esito">Esito</a>
+  </nav>
+  <main>
+    <div id="msg" class="messaggio"></div>
+
+    <!-- Schermata semplice: richiesta di presentazione (RF12) -->
+    <section id="richiesta" class="schermata">
+      <h1>Chiedi una micro-credenziale</h1>
+      <p class="guida">Scegli i soli dati che ti servono: il titolare potrà mostrare questi e nient'altro.</p>
+      <form id="form-richiesta" class="carta">
+        <label for="scopo">Motivo della richiesta</label>
+        <input id="scopo" name="scopo" value="Selezione per uno stage" />
+        <h2 style="margin-top:18px">Dati richiesti</h2>
+        <div id="campi" class="griglia"></div>
+        <div class="azioni"><button type="submit">Crea la richiesta</button></div>
+      </form>
+      <div id="richiesta-creata"></div>
+    </section>
+
+    <!-- Schermata media: esito della verifica con i tre controlli (RF13, RF14, RF15) -->
+    <section id="esito" class="schermata">
+      <div id="contenuto-esito"><div class="carta vuoto">Crea una richiesta e attendi la presentazione del titolare.</div></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, gestisciSchermate, messaggio, esc, data, elencoDati, ETICHETTE } from "/static/mine.js";
+    const msg = document.getElementById("msg");
+    const PREDEFINITI = ["title", "workload", "grade"];
+    let attesa = null;
+
+    async function caricaInfo() {
+      const i = await api("/api/info");
+      document.getElementById("nome-verificatore").textContent = i.nome;
+      document.getElementById("campi").innerHTML = i.campi.map((c) => `
+        <label class="scelta"><input type="checkbox" name="campi" value="${c.chiave}" ${PREDEFINITI.includes(c.chiave) ? "checked" : ""} />
+        ${esc(c.etichetta)}${c.personale ? ' <span class="tenue piccolo">(dato personale)</span>' : ""}</label>`).join("");
+    }
+
+    document.getElementById("form-richiesta").addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const campi = [...ev.target.querySelectorAll("input[name=campi]:checked")].map((i) => i.value);
+      try {
+        const r = await api("/api/richieste", "POST", { campi, scopo: ev.target.scopo.value });
+        document.getElementById("richiesta-creata").innerHTML = `
+          <div class="carta">
+            <h2>Richiesta pronta</h2>
+            <p>Il titolare deve aprire questo link nel proprio wallet:</p>
+            <p><a class="bottone" href="${esc(r.link_wallet)}" target="_blank">Apri nel wallet della demo</a></p>
+            <label>Link della richiesta</label>
+            <pre class="codice">${esc(r.request_uri)}</pre>
+            <p class="tenue piccolo">Dati richiesti: ${r.richiesta.campi.map((k) => esc(ETICHETTE[k])).join(", ")}</p>
+            <p><span class="etichetta attesa">In attesa della presentazione…</span></p>
+          </div>`;
+        attendi(r.richiesta.id);
+      } catch (e) {
+        messaggio(msg, e.message, "ko", e.dettagli);
+      }
+    });
+
+    function attendi(id) {
+      clearInterval(attesa);
+      attesa = setInterval(async () => {
+        try {
+          const r = await api(`/api/richieste/${id}/esito`);
+          if (r.stato === "completata") {
+            clearInterval(attesa);
+            mostraEsito(r.esito, r.richiesta);
+            location.hash = "#esito";
+          }
+        } catch {
+          clearInterval(attesa);
+        }
+      }, 1000);
+    }
+
+    function mostraEsito(e, richiesta) {
+      const NOMI = { firma: "Firma", accreditamento: "Accreditamento dell'emittente", stato: "Stato della credenziale" };
+      document.getElementById("contenuto-esito").innerHTML = `
+        <div class="carta">
+          <p class="esito-titolo ${e.accettata ? "ok" : "ko"}">${e.accettata ? "Credenziale accettata" : "Credenziale rifiutata"}</p>
+          ${e.motivo ? `<p><strong>Motivo:</strong> ${esc(e.motivo)}</p>` : ""}
+          <p class="tenue piccolo">Emittente: ${esc(e.emittente?.nome ?? "sconosciuto")}${e.rilasciataIl ? ` · rilasciata il ${data(e.rilasciataIl)}` : ""} · verifica in ${e.durataMs} ms</p>
+          <div class="controlli">
+            ${Object.entries(e.controlli).map(([k, c]) => `
+              <div class="controllo ${c.superato ? "ok" : "ko"}">
+                <span class="icona">${c.superato ? "✓" : "✗"}</span>
+                <div><strong>${NOMI[k]}</strong><br>${esc(c.dettaglio)}</div>
+              </div>`).join("")}
+          </div>
+        </div>
+        <div class="carta">
+          <h2>Dati presentati dal titolare</h2>
+          ${elencoDati(e.datiPresentati)}
+          ${e.campiMancanti.length ? `<p class="tenue piccolo" style="margin-top:12px">Il titolare non ha mostrato: ${e.campiMancanti.map((k) => esc(ETICHETTE[k])).join(", ")}</p>` : ""}
+        </div>
+        <div class="azioni"><a class="bottone secondario" href="#richiesta">Nuova richiesta</a></div>`;
+      document.getElementById("richiesta-creata").innerHTML = "";
+    }
+
+    gestisciSchermate("richiesta");
+    caricaInfo().catch((e) => messaggio(msg, e.message, "ko"));
+  </script>
+</body>
+</html>
