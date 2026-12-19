@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MINE · Wallet</title>
+  <link rel="stylesheet" href="/static/mine.css" />
+</head>
+<body>
+  <header>
+    <span class="logo">MINE</span>
+    <span class="ruolo">Il mio wallet</span>
+    <span class="sotto">Le chiavi restano su questo dispositivo</span>
+  </header>
+  <nav>
+    <a href="#credenziali">Credenziali</a>
+    <a href="#ricezione">Da accettare <span class="conteggio" id="n-offerte" hidden></span></a>
+    <a href="#presenta">Presenta</a>
+  </nav>
+  <main>
+    <div id="msg" class="messaggio"></div>
+
+    <!-- Schermata semplice: elenco delle credenziali nel wallet -->
+    <section id="credenziali" class="schermata">
+      <h1>Le mie credenziali</h1>
+      <p class="guida">Ogni dato può essere mostrato da solo, senza rivelare gli altri.</p>
+      <div id="elenco-credenziali"></div>
+    </section>
+
+    <!-- Schermata semplice: ricezione di una credenziale (RF9) -->
+    <section id="ricezione" class="schermata">
+      <h1>Credenziali da accettare</h1>
+      <p class="guida">Gli emittenti hanno inviato queste credenziali al tuo wallet. Controllale prima di salvarle.</p>
+      <div id="elenco-offerte"></div>
+    </section>
+
+    <!-- Schermata semplice: richiesta di presentazione; schermata media: scelta dei dati (RF10) -->
+    <section id="presenta" class="schermata">
+      <h1>Presenta una credenziale</h1>
+      <p class="guida">Incolla il link della richiesta che ti ha dato il verificatore, oppure apri il link direttamente.</p>
+      <div class="carta">
+        <div class="azioni" style="margin-top:0">
+          <input id="uri-richiesta" placeholder="http://localhost:3004/api/richieste/…" style="flex:1" />
+          <button id="leggi-richiesta">Apri la richiesta</button>
+        </div>
+      </div>
+      <div id="dettaglio-richiesta"></div>
+      <div id="esito-presentazione"></div>
+    </section>
+  </main>
+
+  <script type="module">
+    import { api, gestisciSchermate, messaggio, nascondi, esc, data, elencoDati, ETICHETTE, ORDINE_CAMPI } from "/static/mine.js";
+    const msg = document.getElementById("msg");
+    let richiestaCorrente = null;
+    let uriCorrente = "";
+
+    function scheda(c, azioni = "") {
+      return `
+        <div class="carta scheda-credenziale">
+          <h3>${esc(c.titolo)}</h3>
+          <div class="tenue piccolo" style="margin-bottom:12px">${esc(c.emittente)} · rilasciata il ${data(c.rilasciataIl)}</div>
+          ${elencoDati(c.campi)}
+          ${azioni ? `<div class="azioni">${azioni}</div>` : ""}
+        </div>`;
+    }
+
+    async function aggiornaConteggio() {
+      const offerte = await api("/api/offerte");
+      const n = document.getElementById("n-offerte");
+      n.hidden = offerte.length === 0;
+      n.textContent = offerte.length;
+      return offerte;
+    }
+
+    async function caricaCredenziali() {
+      const elenco = await api("/api/credenziali");
+      document.getElementById("elenco-credenziali").innerHTML = elenco.length
+        ? elenco.map((c) => scheda(c, `<button class="secondario" data-elimina="${c.id}">Elimina dal wallet</button>`)).join("")
+        : '<div class="carta vuoto">Il wallet è vuoto. Le credenziali rilasciate compariranno in "Da accettare".</div>';
+      aggiornaConteggio();
+    }
+
+    async function caricaOfferte() {
+      const offerte = await aggiornaConteggio();
+      document.getElementById("elenco-offerte").innerHTML = offerte.length
+        ? offerte.map((o) => scheda(o, `<button data-accetta="${o.id}">Salva nel wallet</button><button class="secondario" data-rifiuta="${o.id}">Rifiuta</button>`)).join("")
+        : '<div class="carta vuoto">Nessuna credenziale in attesa</div>';
+    }
+
+    document.getElementById("elenco-offerte").addEventListener("click", async (ev) => {
+      const { accetta, rifiuta } = ev.target.dataset ?? {};
+      try {
+        if (accetta) {
+          const c = await api(`/api/offerte/${accetta}/accetta`, "POST");
+          messaggio(msg, `"${c.titolo}" è ora nel tuo wallet.`);
+        } else if (rifiuta) {
+          await api(`/api/offerte/${rifiuta}/rifiuta`, "POST");
+          messaggio(msg, "Credenziale rifiutata.");
+        } else return;
+      } catch (e) {
+        messaggio(msg, e.message, "ko", e.dettagli);
+      }
+      caricaOfferte();
+    });
+
+    document.getElementById("elenco-credenziali").addEventListener("click", async (ev) => {
+      const id = ev.target.dataset?.elimina;
+      if (!id || !confirm("Eliminare la credenziale dal wallet?")) return;
+      await api(`/api/credenziali/${id}`, "DELETE");
+      caricaCredenziali();
+    });
+
+    async function apriRichiesta(uri) {
+      nascondi(msg);
+      document.getElementById("esito-presentazione").innerHTML = "";
+      uriCorrente = uri;
+      document.getElementById("uri-richiesta").value = uri;
+      const contenitore = document.getElementById("dettaglio-richiesta");
+      try {
+        richiestaCorrente = await api(`/api/richiesta?uri=${encodeURIComponent(uri)}`);
+      } catch (e) {
+        contenitore.innerHTML = "";
+        return messaggio(msg, e.message, "ko");
+      }
+      const credenziali = await api("/api/credenziali");
+      const r = richiestaCorrente;
+      if (!credenziali.length) {
+        contenitore.innerHTML = '<div class="carta vuoto">Non hai credenziali da presentare.</div>';
+        return;
+      }
+      contenitore.innerHTML = `
+        <div class="carta">
+          <h2>${esc(r.nome_verificatore)} chiede:</h2>
+          <p class="tenue" style="margin-top:-6px">${esc(r.scopo)}</p>
+          <label for="scelta-credenziale">Credenziale da presentare</label>
+          <select id="scelta-credenziale">${credenziali.map((c) => `<option value="${c.id}">${esc(c.titolo)} – ${esc(c.emittente)}</option>`).join("")}</select>
+          <h2 style="margin-top:18px">Dati da mostrare</h2>
+          <div id="scelta-campi"></div>
+          <div class="azioni">
+            <button id="invia">Invia la presentazione</button>
+            <span class="tenue piccolo">Il verificatore riceverà solo i dati selezionati.</span>
+          </div>
+        </div>`;
+      const disegnaCampi = () => {
+        const c = credenziali.find((x) => x.id === document.getElementById("scelta-credenziale").value);
+        const campi = ORDINE_CAMPI.filter((k) => c.divulgabili.includes(k));
+        document.getElementById("scelta-campi").innerHTML = campi.map((k) => `
+          <label class="scelta">
+            <input type="checkbox" value="${k}" ${r.campi.includes(k) ? "checked" : ""} />
+            <span><strong>${esc(ETICHETTE[k])}</strong>${r.campi.includes(k) ? ' <span class="etichetta attesa">richiesto</span>' : ""}
+            <span class="tenue">· ${esc(Array.isArray(c.campi[k]) ? c.campi[k].join("; ") : c.campi[k])}</span></span>
+          </label>`).join("");
+      };
+      document.getElementById("scelta-credenziale").addEventListener("change", disegnaCampi);
+      disegnaCampi();
+      document.getElementById("invia").addEventListener("click", invia);
+    }
+
+    async function invia(ev) {
+      const campi = [...document.querySelectorAll("#scelta-campi input:checked")].map((i) => i.value);
+      const credenziale = document.getElementById("scelta-credenziale").value;
+      ev.target.disabled = true;
+      try {
+        const esito = await api("/api/presentazioni", "POST", { credenziale, richiesta: uriCorrente, campi });
+        document.getElementById("dettaglio-richiesta").innerHTML = "";
+        document.getElementById("esito-presentazione").innerHTML = `
+          <div class="carta">
+            <p class="esito-titolo ${esito.accettata ? "ok" : "ko"}">${esito.accettata ? "Presentazione accettata" : "Presentazione rifiutata"}</p>
+            ${esito.motivo ? `<p>${esc(esito.motivo)}</p>` : ""}
+            <p class="tenue piccolo">Dati mostrati: ${campi.map((k) => esc(ETICHETTE[k])).join(", ")}</p>
+          </div>`;
+      } catch (e) {
+        ev.target.disabled = false;
+        messaggio(msg, e.message, "ko", e.dettagli);
+      }
+    }
+
+    document.getElementById("leggi-richiesta").addEventListener("click", () => {
+      const uri = document.getElementById("uri-richiesta").value.trim();
+      if (uri) apriRichiesta(uri);
+    });
+
+    gestisciSchermate("credenziali", (nome, parametri) => {
+      if (nome === "credenziali") caricaCredenziali().catch((e) => messaggio(msg, e.message, "ko"));
+      if (nome === "ricezione") caricaOfferte().catch((e) => messaggio(msg, e.message, "ko"));
+      if (nome === "presenta" && parametri.get("richiesta") && parametri.get("richiesta") !== uriCorrente) apriRichiesta(parametri.get("richiesta"));
+    });
+    setInterval(() => aggiornaConteggio().catch(() => {}), 3000);
+  </script>
+</body>
+</html>
