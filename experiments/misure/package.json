@@ -1,0 +1,20 @@
+{
+  "name": "@mine/misure",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Scenari dimostrativi e misure di MINE (attività 4.2): costo in gas della revoca (RNF8), tempi di verifica (RNF7), emittente non accreditato (RNF3), credenziale revocata, emittente spento (RNF9)",
+  "scripts": {
+    "misure": "tsx src/tutte.ts",
+    "gas": "tsx src/gas-revoca.ts",
+    "tempi": "tsx src/tempi-verifica.ts",
+    "scenari": "tsx src/scenari.ts"
+  },
+  "dependencies": {
+    "@mine/common": "*",
+    "@mine/emittente": "*",
+    "@mine/verificatore": "*",
+    "@mine/wallet": "*",
+    "ethers": "^6.15.0"
+  }
+}
