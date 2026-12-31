@@ -1,6 +1,6 @@
 # Scenari dimostrativi
 
-_Misura eseguita il 16/12/2026, 22:00:57 su linux, Node v22.23.5._
+_Misura eseguita il 31/12/2026, 18:35:02 su win32, Node v26.15.1._
 
 | Scenario | Tentativi | Atteso | Ottenuto | Motivo dell'ultimo esito | Esito |
 | --- | --- | --- | --- | --- | --- |

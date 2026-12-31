@@ -1,6 +1,6 @@
 # Collegabilità delle presentazioni
 
-_Analisi eseguita il 16/12/2026, 22:01:11; 10 presentazioni della stessa credenziale a 10 verificatori diversi, con gli stessi campi mostrati (title, workload, grade)._
+_Analisi eseguita il 31/12/2026, 18:35:32; 10 presentazioni della stessa credenziale a 10 verificatori diversi, con gli stessi campi mostrati (title, workload, grade)._
 
 Per ogni formato sono elencati i valori, diversi dai dati mostrati, che risultano identici in tutte le presentazioni: verificatori che si scambiano le presentazioni possono usarli per collegarle.
 

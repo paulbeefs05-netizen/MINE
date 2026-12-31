@@ -1,6 +1,6 @@
 # Confronto tra SD-JWT e BBS
 
-_Misura eseguita il 16/12/2026, 22:01:08 su linux, Node v22.23.5; 30 ripetizioni, valori mediani._
+_Misura eseguita il 31/12/2026, 18:35:27 su win32, Node v26.15.1; 30 ripetizioni, valori mediani._
 
 Stessa credenziale (11 campi), stessi campi mostrati: title, workload, grade. SD-JWT con ES256 e Key Binding JWT; BBS con la ciphersuite BLS12-381-SHA-256 (draft IRTF CFRG).
 
@@ -8,9 +8,9 @@ Stessa credenziale (11 campi), stessi campi mostrati: title, workload, grade. SD
 
 | Operazione | SD-JWT | BBS |
 | --- | --- | --- |
-| Firma dell'emittente | 0,5 | 40,34 |
-| Presentazione del titolare | 0,46 | 64,52 |
-| Verifica | 0,47 | 63,5 |
+| Firma dell'emittente | 0,52 | 77,14 |
+| Presentazione del titolare | 0,51 | 122,24 |
+| Verifica | 0,53 | 118,77 |
 
 ## Dimensioni (byte)
 
